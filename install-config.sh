@@ -63,6 +63,12 @@ if [[ -f "$KANATA_SRC" ]]; then
     echo "Kanata config linked: $KANATA_DST -> $KANATA_SRC"
 fi
 
+# Rex app look (compact view, themes, tabs). It lives in macOS prefs, not
+# init.lua, so apply the saved copy. Restarts Rex if it's open.
+if [[ "$OSTYPE" == darwin* ]]; then
+    "$DOTFILES_DIR/.config/rex/app-prefs.sh" load || echo "Warning: Rex app settings not applied"
+fi
+
 # Clone tmux plugin manager (tpm can't bootstrap itself)
 TPM_DIR="$HOME/.config/tmux/plugins/tpm"
 if [[ ! -d "$TPM_DIR" ]]; then
