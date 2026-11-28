@@ -49,55 +49,8 @@ rex.bind("ctrl+a>shift+4", "session.rename") -- $
 rex.bind("ctrl+a>/", "client.find.open")
 rex.bind("ctrl+a>bracketright", "client.prompt.next")
 
--- Copy mode, like tmux prefix+[: Rex has no vi copy mode, so open the pane's
--- screen + scrollback in nvim, zoomed over the pane, cursor at the bottom.
--- Move and yank with normal vi keys. Yanks reach the Mac clipboard through
--- nvim's osc52 setup. q quits and the pane closes.
-rex.action{
-  name  = "copy_mode",
-  title = "Copy Mode (scrollback in nvim)",
-  run   = function(ctx)
-    local block = ctx.block_id
-    if not block then error("copy mode: no focused pane", 0) end
-    -- The app may leave out ctx.session_id, so look it up from the block.
-    -- Read the scrollback through the API, not a `rex capture` subprocess.
-    local session = ctx.session_id
-    if not session then
-      local res = rex.call("target.resolve", { kinds = { "block" }, queries = { block }, scope = { session = block } })
-      session = res.results[1].target.session_id
-    end
-    local r = rex.call("block.method", { session_id = session, block_id = block,
-      method = "format", args = { trim = true, unwrap = true } })
-    local text = r.content or (r.result and r.result.content) or ""
-    local path = os.tmpname()
-    local f = assert(io.open(path, "w"))
-    f:write(text)
-    f:close()
-    -- Rex's PATH lacks ~/bin, where nvim lives on hub.
-    local nvim = os.getenv("HOME") .. "/bin/nvim"
-    if not io.open(nvim) then nvim = "nvim" end
-    local _, err = rex.session.new_split{
-      session_id = session,
-      anchor_id = block,
-      direction = "vertical",
-      side      = "after",
-      focus     = true,
-      layout    = { block = {
-        flavor  = "com.superlogical.terminal.shell",
-        label   = "copy",
-        options = { command = {
-          nvim, "-R", "-n", "+normal G",
-          "+setlocal nomodifiable nonumber norelativenumber",
-          "+nnoremap <buffer> q <cmd>qa!<cr>",
-          "+autocmd VimLeave * call delete('" .. path .. "')",
-          path,
-        } },
-      } },
-    }
-    if err ~= nil then error(err, 0) end
-    rex.invoke("pane.zoom")
-  end,
-}
-rex.bind("ctrl+a>bracketleft", "copy_mode")
+-- Copy mode, like tmux prefix+[: Rex's own vi copy mode. Move with vi keys,
+-- v to select, y to yank to the Mac clipboard.
+rex.bind("ctrl+a>bracketleft", "pane.copy_mode.enter")
 -- Prompt jumps moved off prefix+[ (now copy mode).
 rex.bind("ctrl+a>shift+bracketleft", "client.prompt.previous")
