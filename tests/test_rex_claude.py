@@ -20,8 +20,7 @@ class Recovery(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.env = patch.dict(os.environ, {'XDG_STATE_HOME': self.tmp.name,
-            'REX_SESSION': 'session:test', 'REX_BLOCK': 'block:test',
-            'ANTHROPIC_API_KEY': 'test-only'})
+            'REX_SESSION': 'session:test', 'REX_BLOCK': 'block:test'})
         self.env.start()
         self.addCleanup(self.env.stop)
         ownership = patch.object(m, 'codex_owns_pane', return_value=True)
@@ -50,7 +49,7 @@ class Recovery(unittest.TestCase):
         self.run.assert_not_called()
         self.instance = 'after-reboot'
         m.restore(1234)
-        self.assertEqual(self.run.call_args.args[0][-3:], [self.tmp.name, SID, 'api'])
+        self.assertEqual(self.run.call_args.args[0][-2:], [self.tmp.name, SID])
         m.restore(1234)
         self.assertEqual(self.run.call_count, 1)
 
@@ -74,7 +73,7 @@ class Recovery(unittest.TestCase):
         self.save(event='SessionEnd', reason='resume')
         self.instance = 'after-reboot'
         m.restore(1234)
-        self.assertEqual(self.run.call_args.args[0][-2], OTHER)
+        self.assertEqual(self.run.call_args.args[0][-1], OTHER)
 
     def test_nested_shell_never_restores(self):
         self.save()
@@ -113,11 +112,10 @@ class Recovery(unittest.TestCase):
     def test_subscription_and_unusual_directory(self):
         weird = Path(self.tmp.name) / 'space $HOME `touch NO`'
         weird.mkdir()
-        with patch.dict(os.environ, {'ANTHROPIC_API_KEY': ''}):
-            m.save(dict(session_id=SID,hook_event_name='SessionStart',cwd=str(weird)))
+        m.save(dict(session_id=SID,hook_event_name='SessionStart',cwd=str(weird)))
         self.instance = 'after-reboot'
         m.restore(1234)
-        self.assertEqual(self.run.call_args.args[0][-3:], [str(weird), SID, 'default'])
+        self.assertEqual(self.run.call_args.args[0][-2:], [str(weird), SID])
 
     def test_codex_replaces_claude_and_resumes_exact_thread(self):
         self.save()
@@ -126,7 +124,7 @@ class Recovery(unittest.TestCase):
         m.restore(1234)
         args = self.run.call_args.args[0]
         self.assertIn('codex --no-daemon resume "$2"', args[2])
-        self.assertEqual(args[-2], OTHER)
+        self.assertEqual(args[-1], OTHER)
         self.assertEqual(self.run.call_count, 1)
 
     def test_shared_codex_daemon_cannot_overwrite_pane(self):

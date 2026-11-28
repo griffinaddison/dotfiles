@@ -21,10 +21,14 @@ def rex(*args):
 
 
 def location():
-    session, block = os.getenv('REX_SESSION'), os.getenv('REX_BLOCK')
-    if not session or not block:
+    block = os.getenv('REX_BLOCK')
+    if not block:
         return None
     server = rex('whoami', '--json')
+    # Newer Rex sets only REX_BLOCK in panes; whoami knows the session.
+    session = os.getenv('REX_SESSION') or server.get('session_id')
+    if not session:
+        return None
     identity = [server['host_id'], session, block]
     key = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
     root = Path(os.getenv('XDG_STATE_HOME', str(Path.home() / '.local/state')))
@@ -114,7 +118,6 @@ def save(data, app="claude"):
                          host=server['host_id'], session=session,
                          block=block, claude_session=sid, cwd=data['cwd'],
                          transcript=data.get('transcript_path'), active=True,
-                         auth='api' if os.getenv('ANTHROPIC_API_KEY') else 'default',
                          instance=server['instance_id']))
 
 
@@ -160,15 +163,15 @@ def restore(shell_pid, force=False):
                                 cwd=data['cwd'], env=env)
     else:
         # Positional arguments, never eval saved state. Load the user's aliases
-        # and API wrapper without generating a new prompt or model request.
+        # without generating a new prompt or model request.
         if app == 'codex':
             command = 'cd -- "$1" || exit; codex --no-daemon resume "$2"'
         elif app == 'claude':
-            command = 'cd -- "$1" || exit; if [[ "$3" == api ]]; then (( $+functions[claude] )) || { print -u2 "Missing claude API wrapper in .zshrc"; exit 1; }; claude --resume "$2"; else command claude --resume "$2"; fi'
+            command = 'cd -- "$1" || exit; command claude --resume "$2"'
         else:
             raise ValueError('unknown application: ' + app)
         result = subprocess.run(['zsh', '-ic', command, 'rex-pane-restore',
-                                 data['cwd'], sid, data['auth']])
+                                 data['cwd'], sid])
     if result.returncode:
         print('Restore failed; use rex-pane-resume to retry.', file=sys.stderr)
 

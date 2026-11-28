@@ -1,6 +1,6 @@
 # Run only at the first real prompt, after .zshrc has defined the agent wrappers.
 # No restore in zsh -ic commands, nested shells, tmux, or agent tool processes.
-if [[ -n $REX_SESSION && -n $REX_BLOCK && -z $TMUX && -z $CLAUDECODE ]]; then
+if [[ -n $REX_BLOCK && -z $TMUX && -z $CLAUDECODE ]]; then
     autoload -Uz add-zsh-hook
     _rex_claude_restore_once() {
         add-zsh-hook -d precmd _rex_claude_restore_once
@@ -19,6 +19,6 @@ rex-pane-resume() { rex-claude-resume; }
 
 # A shared Codex daemon has the environment of the first pane that started it.
 # Keep hooks local to this Rex pane, preserving existing aliases/permission flags.
-if [[ -n $REX_SESSION && -n $REX_BLOCK && ${aliases[codex]-} != *--no-daemon* ]]; then
+if [[ -n $REX_BLOCK && ${aliases[codex]-} != *--no-daemon* ]]; then
     alias codex="${aliases[codex]:-codex} --no-daemon"
 fi

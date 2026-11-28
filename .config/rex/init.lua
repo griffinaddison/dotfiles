@@ -57,8 +57,10 @@ rex.action{
   name  = "copy_mode",
   title = "Copy Mode (scrollback in nvim)",
   run   = function(ctx)
-    local r = rex.exec({ "rex", "capture", "-s", ctx.session_id, "-b", ctx.block_id, "--unwrap", "--trim" })
-    if not r or not r.ok then error("rex capture failed: " .. tostring(r and r.stderr), 0) end
+    if not ctx.block_id then error("copy mode: no focused pane", 0) end
+    -- Newer Rex may leave out ctx.session_id; a block ID alone names the pane.
+    local r, err = rex.exec({ "rex", "capture", "-s", ctx.block_id, "-b", ctx.block_id, "--unwrap", "--trim" })
+    if not r or not r.ok then error("rex capture failed: " .. tostring(r and r.stderr or err), 0) end
     local path = os.tmpname()
     local f = assert(io.open(path, "w"))
     f:write(r.stdout)

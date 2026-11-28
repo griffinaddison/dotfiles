@@ -104,8 +104,8 @@ currently starts fresh shells instead of restoring the programs inside them.
 The Claude hooks in `.claude/settings.json` and the first-prompt hook sourced
 by `.zshrc` restore the conversation associated with each pane.
 
-`SessionStart` and `UserPromptSubmit` save the exact conversation ID, working
-directory and auth mode under `${XDG_STATE_HOME:-~/.local/state}/rex/claude-panes`.
+`SessionStart` and `UserPromptSubmit` save the exact conversation ID and working
+directory under `${XDG_STATE_HOME:-~/.local/state}/rex/claude-panes`.
 Records are private, atomically replaced and flushed to disk; no credentials or
 conversation text are copied. Rex host, session and block IDs keep panes separate.
 When a pane's original zsh starts under a new Rex server instance, it resumes
@@ -117,9 +117,8 @@ recoverable. A failed launch leaves a shell instead of retrying endlessly.
 Use `rex-claude-resume` in that pane to retry. Set `REX_CLAUDE_AUTORESTORE=0`
 before opening a shell to disable automatic restoration.
 
-Requires zsh, Python 3 and Rex on PATH, and the usual dotfile symlinks. API sessions
-use the `claude` function from your `.zshrc`; subscription/default sessions use
-`command claude`. Authentication remains machine-local. Existing running sessions
+Requires zsh, Python 3 and Rex on PATH, and the usual dotfile symlinks. Restores
+run `command claude --resume`. Authentication remains machine-local. Existing running sessions
 are saved on their next prompt submission; newly started/resumed sessions are
 saved immediately. State is local to each machine and is not committed to git.
 

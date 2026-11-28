@@ -78,9 +78,10 @@ function M.recover()
 end
 
 function M.setup()
-  if not vim.env.REX_SESSION or not vim.env.REX_BLOCK or vim.env.TMUX or vim.env.CLAUDECODE then return end
+  if not vim.env.REX_BLOCK or vim.env.TMUX or vim.env.CLAUDECODE then return end
   -- An editor spawned by an agent must not replace the agent's pane record.
-  local result = vim.system({ 'rex', 'block', 'call', '-s', vim.env.REX_SESSION,
+  -- Newer Rex sets only REX_BLOCK; a block ID also names its session.
+  local result = vim.system({ 'rex', 'block', 'call', '-s', vim.env.REX_SESSION or vim.env.REX_BLOCK,
     '-b', vim.env.REX_BLOCK, 'process' }, { text = true }):wait(5000)
   local ok, process = pcall(vim.json.decode, result.stdout or '')
   if not ok or not process.foreground or process.foreground.name ~= 'nvim' then return end
