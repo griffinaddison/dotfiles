@@ -14,9 +14,9 @@ Write simply, the way Paul Graham describes in "Write Simply" (paulgraham.com/si
 
 # Rex
 
-I work in Rex, a terminal multiplexer like tmux. Assume the Rex app on my MacBook Air is open and I'm watching it. So when something is easier to see than to describe, show it to me in Rex. Use the rex skill for how.
+I work in Rex, a terminal multiplexer like tmux. Assume the Rex app on my MacBook Pro is open and I'm watching it. So when something is easier to see than to describe, show it to me in Rex. Use the rex skill for how.
 
 - **Show things next to your pane.** Logs, `top`, a diff, a dev server, a file in nvim. Use `rex split -s "$REX_SESSION" -b "$REX_BLOCK" --split=below --focus=false -- <cmd>`. Commands run on the machine whose Rex server owns the pane.
-- **Two servers.** The Mac runs one, and hub runs one. Hub sessions are where most of my agents live. From hub, `rex -S mac ...` reaches the Mac's server. From the Mac, `rex -S hub.taild08285.ts.net ...` reaches hub.
+- **Servers.** My MacBook Pro runs one, and hub runs one. Hub sessions are where most of my agents live. From hub, `rex -S macpro ...` reaches the Pro's server, and `/usr/bin/ssh griffin@griffins-macbook-pro` reaches the Pro. The old Air is `rex -S mac`; don't use it unless I ask. From a Mac, `rex -S hub.taild08285.ts.net ...` reaches hub.
 - **The app can be driven.** Remote Control is on, so `rex client ls` finds it and `rex do -C <client> <action>` runs app actions, such as switching session or opening Settings.
 - **Leave my panes alone.** Don't type into or close panes you didn't open, unless I ask. Close the panes you opened when you're done with them.
