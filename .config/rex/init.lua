@@ -57,19 +57,28 @@ rex.action{
   name  = "copy_mode",
   title = "Copy Mode (scrollback in nvim)",
   run   = function(ctx)
-    if not ctx.block_id then error("copy mode: no focused pane", 0) end
-    -- Newer Rex may leave out ctx.session_id; a block ID alone names the pane.
-    local r, err = rex.exec({ "rex", "capture", "-s", ctx.block_id, "-b", ctx.block_id, "--unwrap", "--trim" })
-    if not r or not r.ok then error("rex capture failed: " .. tostring(r and r.stderr or err), 0) end
+    local block = ctx.block_id
+    if not block then error("copy mode: no focused pane", 0) end
+    -- The app may leave out ctx.session_id, so look it up from the block.
+    -- Read the scrollback through the API, not a `rex capture` subprocess.
+    local session = ctx.session_id
+    if not session then
+      local res = rex.call("target.resolve", { kinds = { "block" }, queries = { block }, scope = { session = block } })
+      session = res.results[1].target.session_id
+    end
+    local r = rex.call("block.method", { session_id = session, block_id = block,
+      method = "format", args = { trim = true, unwrap = true } })
+    local text = r.content or (r.result and r.result.content) or ""
     local path = os.tmpname()
     local f = assert(io.open(path, "w"))
-    f:write(r.stdout)
+    f:write(text)
     f:close()
     -- Rex's PATH lacks ~/bin, where nvim lives on hub.
     local nvim = os.getenv("HOME") .. "/bin/nvim"
     if not io.open(nvim) then nvim = "nvim" end
     local _, err = rex.session.new_split{
-      anchor_id = ctx.block_id,
+      session_id = session,
+      anchor_id = block,
       direction = "vertical",
       side      = "after",
       focus     = true,
