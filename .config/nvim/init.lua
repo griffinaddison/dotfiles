@@ -32,11 +32,66 @@ vim.g.smoothie_exponential_factor = 1.0
 
 vim.api.nvim_set_option("clipboard", "unnamedplus") -- Merge nvim and linux clipboards
 
--- On a remote box (hub) in Rex, use the clipboard on the Mac. Rex passes
--- OSC 52 copies and pastes through to the Rex app, so `p` pastes what you
--- copied on the Mac.
+-- In Rex on a remote box (hub), yanks go to the Mac clipboard over OSC 52.
+-- Rex never answers OSC 52 reads, so nvim reads back its own last copy
+-- instead of waiting for a reply that never comes.
+-- `p`/`P` ask the Rex app to paste the Mac clipboard, the same as Cmd-V; nvim
+-- takes a paste in Normal mode like a put. If the last thing copied was an
+-- nvim yank (no focus change since), use the normal put so linewise yanks
+-- (yy) still paste as lines.
 if vim.env.TERM_PROGRAM == "rex" and vim.fn.has("mac") == 0 then
-  vim.g.clipboard = "osc52"
+  local osc52 = require("vim.ui.clipboard.osc52")
+  local last = { { "" }, "v" }
+  local function copy(reg)
+    local send = osc52.copy(reg)
+    return function(lines, regtype)
+      last = { lines, regtype }
+      send(lines, regtype)
+    end
+  end
+  local function paste() return last end
+  vim.g.clipboard = {
+    name = "rex-osc52",
+    copy = { ["+"] = copy("+"), ["*"] = copy("*") },
+    paste = { ["+"] = paste, ["*"] = paste },
+  }
+
+  if vim.fn.executable("rex") == 1 then
+    local own_yank = false
+    -- Several Macs can be connected. Paste from the app that has this pane's
+    -- session open, newest connection first. Look it up on every paste, so
+    -- switching Macs just works.
+    local function find_client()
+      local ok_w, me = pcall(vim.json.decode, vim.fn.system({ "rex", "whoami", "--json" }))
+      local session = ok_w and type(me) == "table" and me.session_id or nil
+      local ok, data = pcall(vim.json.decode, vim.fn.system({ "rex", "client", "ls", "--json" }))
+      if not ok or type(data) ~= "table" then return nil end
+      local best, best_rank
+      for _, c in ipairs(data.clients or {}) do
+        local info = c.info or {}
+        if info.kind == "app" then
+          local has = session and vim.tbl_contains(c.session_ids or {}, session) and 1 or 0
+          local rank = has .. (c.connected_at or "")
+          if not best_rank or rank > best_rank then best, best_rank = info.label or c.client_id, rank end
+        end
+      end
+      return best
+    end
+    vim.api.nvim_create_autocmd("TextYankPost", { callback = function() own_yank = true end })
+    vim.api.nvim_create_autocmd("FocusLost", { callback = function() own_yank = false end })
+    local function rex_put(key)
+      return function()
+        if own_yank or vim.v.register ~= '"' and vim.v.register ~= "+" then
+          return vim.api.nvim_feedkeys(vim.v.count1 .. key, "n", false)
+        end
+        local rex_client = find_client()
+        if not rex_client then return vim.api.nvim_feedkeys(key, "n", false) end
+        vim.fn.jobstart({ "rex", "do", "-C", rex_client, "pane.paste" })
+      end
+    end
+    vim.keymap.set("n", "p", rex_put("p"), { desc = "Paste Mac clipboard via Rex" })
+    vim.keymap.set("n", "P", rex_put("P"), { desc = "Paste Mac clipboard via Rex" })
+  end
 end
 vim.opt.tabstop = 2
 vim.opt.shiftwidth = 2
