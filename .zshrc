@@ -211,3 +211,6 @@ alias quickstart_mac="HOST_MACHINE_HOSTNAME=sim-robot-001 USE_CPP_RECORDER=true 
 
 # Restore saved Claude conversations when Rex recreates its panes.
 [[ -r "$HOME/.config/rex/claude-restore.zsh" ]] && source "$HOME/.config/rex/claude-restore.zsh"
+
+# Default `agy` (Antigravity CLI) to no permission prompts. Use `command agy` for plain.
+alias agy='agy --dangerously-skip-permissions'
