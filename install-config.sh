@@ -85,4 +85,15 @@ else
 fi
 echo "Claude Code vim mode set"
 
+# Antigravity CLI (agy): never ask for permission. agy rewrites settings.json
+# itself (model, login), so merge these keys instead of stowing the file.
+AGY_JSON="$HOME/.gemini/antigravity-cli/settings.json"
+mkdir -p "$(dirname "$AGY_JSON")"
+[[ -s "$AGY_JSON" ]] || echo '{}' > "$AGY_JSON"
+jq '.agentMode = "accept-edits"
+    | .toolPermission = "always-proceed"
+    | .artifactReviewPolicy = "always-proceed"
+    | .allowNonWorkspaceAccess = true' "$AGY_JSON" > "$AGY_JSON.tmp" && mv "$AGY_JSON.tmp" "$AGY_JSON"
+echo "agy permission prompts off"
+
 echo "Config installed!"
