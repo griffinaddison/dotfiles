@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""rexshow: show images and play videos inside a Rex terminal pane.
+
+Uses the kitty graphics protocol, which Rex supports. Videos play with
+double buffering: each new frame is drawn on top before the old one is
+removed, so there's no flashing.
+
+  rexshow photo.png                 # show an image
+  rexshow a.png b.jpg               # show several, one after another
+  rexshow sim.mp4                   # play a video
+  rexshow sim.mp4 --fps 6 --loop    # slower, repeat until Ctrl-C
+  python plot.py | rexshow -        # PNG/JPEG bytes on stdin
+  rexshow --cols 40 photo.png       # set width in terminal columns
+"""
+import argparse, base64, os, shutil, sys, time
+
+VIDEO_EXT = {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v", ".gif"}
+out = sys.stdout
+
+
+def send(png, img_id, cols, rows):
+    """Upload a PNG and place it at the cursor, without moving the cursor."""
+    b = base64.b64encode(png).decode()
+    chunks = [b[i:i + 4096] for i in range(0, len(b), 4096)] or [""]
+    for i, c in enumerate(chunks):
+        m = 1 if i < len(chunks) - 1 else 0
+        if i == 0:
+            out.write(f"\x1b_Ga=T,f=100,i={img_id},q=2,C=1,c={cols},r={rows},m={m};{c}\x1b\\")
+        else:
+            out.write(f"\x1b_Gm={m};{c}\x1b\\")
+
+
+def delete(img_id):
+    out.write(f"\x1b_Ga=d,d=I,i={img_id},q=2\x1b\\")
+
+
+def size_for(w, h, cols):
+    """Rows needed to keep the aspect ratio. Terminal cells are about twice as tall as wide."""
+    return max(1, round(cols * h / w / 2))
+
+
+class Area:
+    """Reserve space below the cursor and remember where it starts."""
+    def __init__(self, rows):
+        self.rows = rows
+        out.write("\n" * rows + f"\x1b[{rows}A\x1b7")  # scroll room into view, go back up, save cursor
+        out.flush()
+
+    def home(self):
+        out.write("\x1b8")
+
+    def finish(self):
+        out.write(f"\x1b8\x1b[{self.rows}B\r\n")
+        out.flush()
+
+
+_next_id = [int(time.time()) % 100000 * 10 + 1000]
+
+
+def new_id():
+    _next_id[0] += 1
+    return _next_id[0]
+
+
+def default_cols():
+    return max(10, min(shutil.get_terminal_size((80, 24)).columns - 1, 100))
+
+
+def show_image_bytes(data, cols):
+    import cv2, numpy as np
+    img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_UNCHANGED)
+    if img is None:
+        sys.exit("rexshow: could not decode image data")
+    h, w = img.shape[:2]
+    if data[:8] != b"\x89PNG\r\n\x1a\n":  # kitty wants PNG
+        data = cv2.imencode(".png", img)[1].tobytes()
+    rows = size_for(w, h, cols)
+    area = Area(rows)
+    area.home()
+    send(data, new_id(), cols, rows)
+    area.finish()
+
+
+def play_video(path, cols, fps, loop, max_width):
+    import cv2
+    cap = cv2.VideoCapture(path)
+    if not cap.isOpened():
+        sys.exit(f"rexshow: could not open video {path}")
+    src_fps = cap.get(cv2.CAP_PROP_FPS) or 30
+    fps = min(fps, src_fps)
+    step = max(1, round(src_fps / fps))
+    w = cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 640
+    h = cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 480
+    rows = size_for(w, h, cols)
+    area = Area(rows)
+    ids = (new_id(), new_id())
+    k, shown = 0, False
+    try:
+        while True:
+            i = 0
+            while True:
+                t0 = time.time()
+                ok, f = cap.read()
+                if not ok:
+                    break
+                if i % step == 0:
+                    fh, fw = f.shape[:2]
+                    if fw > max_width:
+                        f = cv2.resize(f, (max_width, int(fh * max_width / fw)), interpolation=cv2.INTER_AREA)
+                    png = cv2.imencode(".png", f, [cv2.IMWRITE_PNG_COMPRESSION, 1])[1].tobytes()
+                    area.home()
+                    send(png, ids[k], cols, rows)
+                    if shown:
+                        delete(ids[1 - k])
+                    out.flush()
+                    shown, k = True, 1 - k
+                    time.sleep(max(0.0, 1 / fps - (time.time() - t0)))
+                i += 1
+            if not loop:
+                break
+            cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        area.finish()
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Show images and play videos in a Rex pane (kitty graphics).",
+                                 formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
+    ap.add_argument("files", nargs="+", help="image or video files, or - for image bytes on stdin")
+    ap.add_argument("--cols", type=int, default=None, help="width in terminal columns (default: pane width, max 100)")
+    ap.add_argument("--fps", type=float, default=12, help="video playback rate (default 12)")
+    ap.add_argument("--loop", action="store_true", help="repeat videos until Ctrl-C")
+    ap.add_argument("--max-width", type=int, default=640, help="downscale video frames to this many pixels wide (default 640)")
+    a = ap.parse_args()
+    cols = a.cols or default_cols()
+    for f in a.files:
+        if f == "-":
+            show_image_bytes(sys.stdin.buffer.read(), cols)
+        elif os.path.splitext(f)[1].lower() in VIDEO_EXT:
+            play_video(f, cols, a.fps, a.loop, a.max_width)
+        else:
+            with open(f, "rb") as fh:
+                show_image_bytes(fh.read(), cols)
+
+
+if __name__ == "__main__":
+    main()
