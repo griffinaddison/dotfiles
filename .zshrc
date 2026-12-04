@@ -211,3 +211,6 @@ alias quickstart_mac="HOST_MACHINE_HOSTNAME=sim-robot-001 USE_CPP_RECORDER=true 
 
 # Restore saved Claude conversations when Rex recreates its panes.
 [[ -r "$HOME/.config/rex/claude-restore.zsh" ]] && source "$HOME/.config/rex/claude-restore.zsh"
+
+# Gemini API key for agy (secret lives outside dotfiles)
+[ -f ~/.config/agy/gemini.env ] && source ~/.config/agy/gemini.env
