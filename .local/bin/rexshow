@@ -7,8 +7,9 @@ removed, so there's no flashing.
 
   rexshow photo.png                 # show an image
   rexshow a.png b.jpg               # show several, one after another
-  rexshow sim.mp4                   # play a video
-  rexshow sim.mp4 --fps 6 --loop    # slower, repeat until Ctrl-C
+  rexshow sim.mp4                   # play a video, looping until Ctrl-C
+  rexshow sim.mp4 --once            # play it one time
+  rexshow sim.mp4 --fps 6           # slower
   python plot.py | rexshow -        # PNG/JPEG bytes on stdin
   rexshow --cols 40 photo.png       # set width in terminal columns
 """
@@ -131,7 +132,7 @@ def main():
     ap.add_argument("files", nargs="+", help="image or video files, or - for image bytes on stdin")
     ap.add_argument("--cols", type=int, default=None, help="width in terminal columns (default: pane width, max 100)")
     ap.add_argument("--fps", type=float, default=12, help="video playback rate (default 12)")
-    ap.add_argument("--loop", action="store_true", help="repeat videos until Ctrl-C")
+    ap.add_argument("--once", action="store_true", help="play videos one time instead of looping until Ctrl-C")
     ap.add_argument("--max-width", type=int, default=640, help="downscale video frames to this many pixels wide (default 640)")
     a = ap.parse_args()
     cols = a.cols or default_cols()
@@ -139,7 +140,7 @@ def main():
         if f == "-":
             show_image_bytes(sys.stdin.buffer.read(), cols)
         elif os.path.splitext(f)[1].lower() in VIDEO_EXT:
-            play_video(f, cols, a.fps, a.loop, a.max_width)
+            play_video(f, cols, a.fps, not a.once, a.max_width)
         else:
             with open(f, "rb") as fh:
                 show_image_bytes(fh.read(), cols)
