@@ -10,7 +10,3 @@ Other agents (Claude, Codex, my Muse "Franklin") message each other. Keep it fas
 # SESSION.md
 
 While working, if you come across any bugs, missing features, or other oddities about the implementation, structure, or workflow, **add a concise description of them to SESSION.md** (at the repo root) to defer solving such incidental tasks until later. You do not need to fix them all straight away unless they block your progress; writing them down is often sufficient. **Do not write your accomplishments into this file.** Don't commit SESSION.md.
-
-# SESSION.md
-
-While working, if you come across any bugs, missing features, or other oddities about the implementation, structure, or workflow, **add a concise description of them to SESSION.md** (at the repo root) to defer solving such incidental tasks until later. You do not need to fix them all straight away unless they block your progress; writing them down is often sufficient. **Do not write your accomplishments into this file.** Don't commit SESSION.md.
