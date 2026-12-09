@@ -17,6 +17,17 @@ rex-claude-resume() {
 # General name; keep rex-claude-resume for existing muscle memory.
 rex-pane-resume() { rex-claude-resume; }
 
+# agy has no exit hook. Mark its pane done when agy returns to the prompt.
+# A power cut kills this shell too, so the pane stays restorable then.
+if [[ -n $REX_BLOCK ]]; then
+    agy() {
+        command agy "$@"
+        local rc=$?
+        python3 "$HOME/.config/rex/claude-session.py" ended agy
+        return $rc
+    }
+fi
+
 # A shared Codex daemon has the environment of the first pane that started it.
 # Keep hooks local to this Rex pane, preserving existing aliases/permission flags.
 if [[ -n $REX_BLOCK && ${aliases[codex]-} != *--no-daemon* ]]; then

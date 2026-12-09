@@ -70,11 +70,11 @@ def write(path, data):
             os.unlink(name)
 
 
-def codex_owns_pane(session, block):
+def agent_owns_pane(session, block, app):
     """Shared app servers inherit stale REX_*; only trust the pane's process tree."""
     process = rex('block', 'call', '-s', session, '-b', block, 'process')
     foreground = process.get('foreground') or {}
-    if foreground.get('name') != 'codex':
+    if foreground.get('name') != app:
         return False
     target, pid = foreground['pid'], os.getppid()
     for _ in range(32):
@@ -90,12 +90,38 @@ def codex_owns_pane(session, block):
     return False
 
 
+def from_agy(data):
+    """Map an agy hook payload onto the Claude/Codex hook fields, or None.
+
+    agy has no prompt-submit or exit hook. PreInvocation with invocationNum 0
+    is the start of a user turn. Subagents fire hooks too, with their own
+    conversationId; only the root conversation belongs to the pane.
+    """
+    if data.get('conversationId') != data.get('rootConversationId'):
+        return None
+    event = data.get('hookEventName')
+    if event == 'PreInvocation':
+        if data.get('invocationNum') != 0:
+            return None
+        event = 'UserPromptSubmit'
+    # SessionStart can arrive before the workspace is trusted, with cwd "".
+    cwd = data.get('cwd') or next(iter(data.get('workspacePaths') or []), '')
+    if not cwd:
+        return None
+    return dict(session_id=data['conversationId'], hook_event_name=event,
+                cwd=cwd, transcript_path=data.get('transcriptPath'))
+
+
 def save(data, app="claude"):
+    if app == 'agy':
+        data = from_agy(data)
+        if data is None:
+            return
     where = location()
     if not where:
         return
     path, server, session, block = where
-    if app == 'codex' and not codex_owns_pane(session, block):
+    if app in ('codex', 'agy') and not agent_owns_pane(session, block, app):
         return
     sid = str(data['session_id']) if app == 'nvim' else str(uuid.UUID(data['session_id']))
     with locked(path):
@@ -168,6 +194,8 @@ def restore(shell_pid, force=False):
             command = 'cd -- "$1" || exit; codex --no-daemon resume "$2"'
         elif app == 'claude':
             command = 'cd -- "$1" || exit; command claude --resume "$2"'
+        elif app == 'agy':
+            command = 'cd -- "$1" || exit; agy --conversation "$2"'
         else:
             raise ValueError('unknown application: ' + app)
         result = subprocess.run(['zsh', '-ic', command, 'rex-pane-restore',
@@ -176,14 +204,36 @@ def restore(shell_pid, force=False):
         print('Restore failed; use rex-pane-resume to retry.', file=sys.stderr)
 
 
+def ended(app):
+    """agy has no exit hook: the shell wrapper calls this when agy returns.
+
+    A power cut kills the wrapper too, so the mapping stays active then.
+    """
+    where = location()
+    if not where:
+        return
+    path = where[0]
+    with locked(path):
+        data = read(path)
+        if data.get('app') == app and data.get('active'):
+            data['active'] = False
+            write(path, data)
+
+
 def main():
+    app = sys.argv[2] if len(sys.argv) > 2 else 'claude'
     try:
         if sys.argv[1] == 'hook':
-            save(json.load(sys.stdin), sys.argv[2] if len(sys.argv) > 2 else 'claude')
+            save(json.load(sys.stdin), app)
+        elif sys.argv[1] == 'ended':
+            ended(app)
         else:
             restore(int(sys.argv[2]), force=sys.argv[1] == 'retry')
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         print('Rex Claude restore: ' + str(error), file=sys.stderr)
+    finally:
+        if sys.argv[1] == 'hook' and app == 'agy':
+            print('{}')  # agy parses hook stdout as JSON.
 
 
 if __name__ == '__main__':

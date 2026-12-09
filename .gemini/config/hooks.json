@@ -1,0 +1,10 @@
+{
+  "rex-pane-restore": {
+    "SessionStart": [
+      {"type": "command", "command": "python3 \"$HOME/.config/rex/claude-session.py\" hook agy", "timeout": 5}
+    ],
+    "PreInvocation": [
+      {"type": "command", "command": "python3 \"$HOME/.config/rex/claude-session.py\" hook agy", "timeout": 5}
+    ]
+  }
+}
