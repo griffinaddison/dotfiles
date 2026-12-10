@@ -15,22 +15,50 @@ vim.opt_local.expandtab = true
 -- Tab/S-Tab on a numbered item: shift it one level and pick the marker from
 -- the indent depth: 1. -> a. -> i. -> "-". bullets.vim picks the marker from
 -- the item above instead, so pressing Tab twice on one line stayed "a.".
--- Then renumber, so the new item counts from its siblings. "-" items and
--- plain text just shift, like <C-t>/<C-d>.
+-- If an item already sits above at the new depth, copy its marker instead,
+-- for "-" items too. Then renumber, so the new item counts from its
+-- siblings. Plain text just shifts, like <C-t>/<C-d>.
 local depth_marker = { "1", "a", "i" }
+
+-- The marker of the item above at this indent ("1.", "a)", "-"), if any.
+-- Skips deeper lines and blanks; stops at a shallower line.
+local function sibling_marker(row, ind)
+  for r = row - 1, 1, -1 do
+    local t = vim.fn.getline(r)
+    if t:match("%S") then
+      local lead = #t:match("^%s*")
+      if lead < ind then return nil end
+      if lead == ind then
+        return t:match("^%s*(%w+[.)]) ") or t:match("^%s*([-*+]) ")
+      end
+    end
+  end
+end
 
 local function shift_item(dir)
   local text = vim.fn.getline(".")
   local row, col = unpack(vim.api.nvim_win_get_cursor(0))
   local sw = vim.fn.shiftwidth()
   local ind, closure, rest = text:match("^(%s*)%w+([.)]) (.*)$")
-  if ind then
+  local bind, bullet, brest = text:match("^(%s*)([-*+]) (.*)$")
+  if ind or bind then
+    -- A list item: shift it, then take the marker of the item above at the
+    -- new depth, so "- x" dedented next to "1. y" becomes "2. x".
+    ind = ind or bind
+    rest = rest or brest
     if dir < 0 and #ind == 0 then return end
     local new_ind = math.max(0, #ind + dir * sw)
-    local marker = depth_marker[math.floor(new_ind / sw) + 1]
-    local head = marker and (marker .. closure) or "-"
+    local head = sibling_marker(row, new_ind)
+    if not head then
+      if bullet then
+        head = bullet
+      else
+        local marker = depth_marker[math.floor(new_ind / sw) + 1]
+        head = marker and (marker .. closure) or "-"
+      end
+    end
     vim.fn.setline(row, string.rep(" ", new_ind) .. head .. " " .. rest)
-    vim.cmd("silent! RenumberList")
+    if head:match("%w") then vim.cmd("silent! RenumberList") end
   else
     local lead = text:match("^%s*")
     local body = text:sub(#lead + 1)
