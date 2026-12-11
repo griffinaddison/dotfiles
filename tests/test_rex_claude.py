@@ -23,7 +23,7 @@ class Recovery(unittest.TestCase):
             'REX_SESSION': 'session:test', 'REX_BLOCK': 'block:test'})
         self.env.start()
         self.addCleanup(self.env.stop)
-        ownership = patch.object(m, 'codex_owns_pane', return_value=True)
+        ownership = patch.object(m, 'agent_owns_pane', return_value=True)
         ownership.start()
         self.addCleanup(ownership.stop)
         self.instance = 'before-reboot'
@@ -123,13 +123,13 @@ class Recovery(unittest.TestCase):
         self.instance = 'after-reboot'
         m.restore(1234)
         args = self.run.call_args.args[0]
-        self.assertIn('codex --no-daemon resume "$2"', args[2])
+        self.assertIn('codex resume "$2"', args[2])
         self.assertEqual(args[-1], OTHER)
         self.assertEqual(self.run.call_count, 1)
 
     def test_shared_codex_daemon_cannot_overwrite_pane(self):
         self.save()
-        with patch.object(m, 'codex_owns_pane', return_value=False):
+        with patch.object(m, 'agent_owns_pane', return_value=False):
             m.save(dict(session_id=OTHER, hook_event_name='SessionStart', cwd=self.tmp.name), 'codex')
         self.assertEqual(m.read(m.location()[0])['conversation'], SID)
 

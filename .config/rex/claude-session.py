@@ -191,7 +191,8 @@ def restore(shell_pid, force=False):
         # Positional arguments, never eval saved state. Load the user's aliases
         # without generating a new prompt or model request.
         if app == 'codex':
-            command = 'cd -- "$1" || exit; codex --no-daemon resume "$2"'
+            # The Rex codex alias already adds --no-daemon; adding it here too fails.
+            command = 'cd -- "$1" || exit; codex resume "$2"'
         elif app == 'claude':
             command = 'cd -- "$1" || exit; command claude --resume "$2"'
         elif app == 'agy':
